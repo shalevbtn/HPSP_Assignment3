@@ -182,8 +182,22 @@ int simulate_persistent(uint8_t *a, uint8_t *b, size_t h, size_t w,
 
 int simulate_openmp(uint8_t *a, uint8_t *b, size_t h, size_t w,
                     size_t steps, uint64_t *alive, size_t threads) {
-    /* TODO 4 and 5: OpenMP work sharing and reduction. */
-    (void)a; (void)b; (void)h; (void)w; (void)steps;
-    (void)alive; (void)threads;
-    return LIFE_TODO;
+    uint8_t *src = a, *dst = b;
+    for (size_t g = 0; g < steps; ++g) {
+        uint64_t count = 0;
+        #pragma omp parallel for num_threads(threads) schedule(static) reduction(+:count)
+        for (size_t r = 0; r < h; ++r) {
+            for (size_t c = 0; c < w; ++c) {
+                uint8_t state = next_cell(src, h, w, r, c);
+                dst[r * w + c] = state;
+                count += state;
+            }
+        }
+        /* The implicit barrier completes all writes and the reduction. */
+        alive[g] = count;
+        uint8_t *tmp = src;
+        src = dst;
+        dst = tmp;
+    }
+    return LIFE_OK;
 }
